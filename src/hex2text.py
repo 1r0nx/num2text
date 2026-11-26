@@ -19,6 +19,11 @@ def hex_to_text(hex_string):
     """Convert hex byte values (with or without separators or '0x' prefix) to
     text. Each token is 1-2 hex digits (always a valid byte), so odd-length or
     noisy input never crashes the tool."""
+    compact = hex_string.strip()
+    if re.fullmatch(r'[0-9a-fA-F]+', compact) and len(compact) % 2:
+        # Without separators every byte is exactly two digits: an odd count means
+        # the input is truncated or wrong, so refuse instead of guessing.
+        raise ValueError(f"odd number of hex digits ({len(compact)}) without separators")
     vals = []
     for t in re.findall(r'0x[0-9a-fA-F]{1,2}|[0-9a-fA-F]{2}|[0-9a-fA-F]', hex_string):
         h = t[2:] if t.lower().startswith('0x') else t
@@ -36,8 +41,8 @@ if __name__ == '__main__':
         data = args.string
     elif args.file is not None:
         try:
-            with open(args.file) as f:
-                data = f.read()
+            with open(args.file, 'rb') as f:
+                data = f.read().decode('latin-1')  # bytes in, no locale-dependent decoding
         except OSError as e:
             print(f"[!] cannot read file: {e}", file=sys.stderr)
             sys.exit(1)
@@ -45,4 +50,8 @@ if __name__ == '__main__':
         parser.print_help()
         sys.exit(0)
 
-    print(hex_to_text(data))
+    try:
+        print(hex_to_text(data))
+    except ValueError as e:
+        print(f"[!] {e}", file=sys.stderr)
+        sys.exit(1)
